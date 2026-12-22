@@ -495,6 +495,8 @@ async def export_zip(p: Project = Depends(owned_project), db: Session = Depends(
             if d.kind == "AI":
                 path = "AI.md"
             elif d.kind == DEPLOY_KIND:
+                if d.outdated:
+                    continue  # never bundle a script written for a different database
                 path = "deploy.sh"
             else:
                 path = f"docs/{FILENAMES[d.kind]}"

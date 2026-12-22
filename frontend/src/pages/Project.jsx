@@ -574,6 +574,7 @@ function DeployStage({ p, act, running }) {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const hasScript = p.documents.some((d) => d.kind === 'DEPLOY')
+  const stale = !!p.documents.find((d) => d.kind === 'DEPLOY')?.outdated
   const allDocs = DOCS.every(([k]) => p.documents.some((d) => d.kind === k))
 
   useEffect(() => {
@@ -593,8 +594,7 @@ function DeployStage({ p, act, running }) {
       await act('/deploy-config', { config: cfg }, 'PUT')
       await act('/deploy/generate')
     } catch (e) {
-      if (e.detail?.code === 'missing') setMissing(e.detail.fields)
-      setError(e.message)
+      if (e.detail?.code === 'missing') setMissing(e.detail.fields)  // the page banner already shows the message
     }
   }
   const copy = async () => {
@@ -616,7 +616,7 @@ function DeployStage({ p, act, running }) {
         <div className="form-grid">
           {fields.map((f) => (
             <label key={f.key} className={'field' + (missing.includes(f.key) ? ' invalid' : '')}>
-              <span>{f.label}{f.required === true && <span className="req"> *</span>}</span>
+              <span>{f.label}{(f.required === true || f.required === (p.db_choice || p.db_proposal || 'sqlite')) && <span className="req"> *</span>}</span>
               {f.kind === 'yesno' ? (
                 <select value={cfg[f.key] || 'yes'} onChange={(e) => setCfg({ ...cfg, [f.key]: e.target.value })}>
                   <option value="yes">Yes</option><option value="no">No</option>
@@ -635,9 +635,14 @@ function DeployStage({ p, act, running }) {
         <section className="card">
           <div className="row between">
             <h2>deploy.sh</h2>
-            <div className="row"><button className="btn" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button><button className="btn" onClick={save}>Download</button></div>
+            <div className="row"><button className="btn" onClick={copy} disabled={stale}>{copied ? 'Copied' : 'Copy'}</button><button className="btn" onClick={save} disabled={stale}>Download</button></div>
           </div>
-          <p className="muted small">On the server: <code>chmod +x deploy.sh && ./deploy.sh</code>. It is also included in the .zip from the Documents step.</p>
+          {stale && (
+            <div className="banner warn" role="alert">
+              The database or stack changed after this script was written, so it may back up or migrate the wrong database. Do not use it. Check the settings above and choose "Generate again".
+            </div>
+          )}
+          <p className="muted small">On the server: <code>chmod +x deploy.sh && ./deploy.sh</code>. It is also included in the .zip from the Documents step (an out-of-date script is left out).</p>
           <pre className="script">{script}</pre>
         </section>
       )}

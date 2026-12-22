@@ -165,6 +165,20 @@ def test_02_planning_flow_documents_versions_sharing(client):
     # zip export
     z = client.get(f"{base}/export", headers=ann)
     assert z.status_code == 200 and z.headers["content-type"] == "application/zip" and len(z.content) > 500
+    import io, zipfile
+    assert "deploy.sh" in zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+
+    # changing the database makes the script stale; a stale script is never bundled
+    client.patch(base, json={"db_choice": "postgres"}, headers=ann)
+    docs = {x["kind"]: x for x in client.get(base, headers=ann).json()["documents"]}
+    assert docs["DEPLOY"]["outdated"] is True
+    z = client.get(f"{base}/export", headers=ann)
+    assert "deploy.sh" not in zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+    client.post(f"{base}/deploy/generate", headers=ann)  # regenerating clears the warning
+    docs = {x["kind"]: x for x in client.get(base, headers=ann).json()["documents"]}
+    assert docs["DEPLOY"]["outdated"] is False
+    client.patch(base, json={"db_choice": "sqlite"}, headers=ann)
+    client.post(f"{base}/deploy/generate", headers=ann)
 
     # sharing makes an independent copy with a label
     ann_copy_count = len(client.get("/api/projects", headers=ann).json())

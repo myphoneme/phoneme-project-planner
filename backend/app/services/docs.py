@@ -24,7 +24,7 @@ AFFECTED = {
     "idea": list(DOC_KINDS),
     "understanding": list(DOC_KINDS),
     "features": ["PROJECT", "PRD", "TECHNICAL", "TESTING", "AI"],
-    "stack": ["TECHNICAL", "AI"],
+    "stack": ["TECHNICAL", "AI", DEPLOY_KIND],  # the script backs up and migrates the chosen database
 }
 
 
