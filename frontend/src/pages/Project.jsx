@@ -22,6 +22,7 @@ export default function Project() {
   const [tab, setTab] = useState(null)
   const [err, setErr] = useState('')
   const [sharing, setSharing] = useState(false)
+  const [drafts, setDrafts] = useState({}) // unsaved document edits: { KIND: { text, version } }, kept while you move around
   const wasRunning = useRef(false)
 
   const load = useCallback(async () => {
@@ -39,11 +40,19 @@ export default function Project() {
     setP(null)
     setTab(null)
     setErr('')
+    setDrafts({})
     wasRunning.current = false
     load().then((d) => d && setTab(d.stage))
   }, [id, load])
 
   const running = p?.job.status === 'running'
+  const hasDrafts = Object.keys(drafts).length > 0
+  useEffect(() => {
+    if (!hasDrafts) return
+    const warn = (e) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [hasDrafts])
   useEffect(() => {
     if (!running) return
     const t = setInterval(load, 2500)
@@ -80,7 +89,7 @@ export default function Project() {
 
   const reached = stageIndex(p.stage)
   const allDocs = ['PROJECT', 'PRD', 'TECHNICAL', 'TESTING', 'AI'].every((k) => p.documents.some((d) => d.kind === k))
-  const props = { p, act, running, setTab, setErr, reload }
+  const props = { p, act, running, setTab, setErr, reload, drafts, setDrafts }
 
   const rename = async (title) => {
     if (title.trim() && title !== p.title) {
@@ -405,7 +414,7 @@ const DOCS = [
   ['PROJECT', 'PROJECT.md'], ['PRD', 'PRD.md'], ['TECHNICAL', 'TECHNICAL.md'], ['TESTING', 'TESTING.md'], ['AI', 'AI.md'],
 ]
 
-function DocumentsStage({ p, act, running, setTab }) {
+function DocumentsStage({ p, act, running, setTab, drafts, setDrafts }) {
   const [kind, setKind] = useState('PROJECT')
   const [notes, setNotes] = useState(p.stack_notes)
   const have = Object.fromEntries(p.documents.map((d) => [d.kind, d]))
@@ -468,13 +477,13 @@ function DocumentsStage({ p, act, running, setTab }) {
               <div className="tabs">
                 {DOCS.map(([k, f]) => (
                   <button key={k} className={'tab' + (kind === k ? ' on' : '')} onClick={() => setKind(k)} disabled={!have[k]}>
-                    {f}{have[k]?.outdated && <span className="dot warn" title="Out of date" />}{have[k]?.hand_edited && <span className="dot" title="Edited by hand" />}
+                    {f}{have[k]?.outdated && <span className="dot warn" title="Out of date" />}{have[k]?.hand_edited && <span className="dot" title="Edited by hand" />}{drafts[k] && <span className="chip warn">Unsaved</span>}
                   </button>
                 ))}
               </div>
               <button className="btn" onClick={() => download(`/projects/${p.id}/export`, 'planning-documents.zip').catch(() => {})}>Download all (.zip)</button>
             </div>
-            {have[kind] && <DocViewer key={kind} p={p} kind={kind} act={act} running={running} generate={generate} needsDb={needsDb} />}
+            {have[kind] && <DocViewer key={kind} p={p} kind={kind} act={act} running={running} generate={generate} needsDb={needsDb} drafts={drafts} setDrafts={setDrafts} />}
           </section>
           {DOCS.every(([k]) => have[k]) && (
             <div className="row end top-gap"><button className="btn primary" onClick={() => setTab('deploy')}>Next: the deploy script →</button></div>
@@ -485,24 +494,28 @@ function DocumentsStage({ p, act, running, setTab }) {
   )
 }
 
-function DocViewer({ p, kind, act, running, generate, needsDb }) {
+function DocViewer({ p, kind, act, running, generate, needsDb, drafts, setDrafts }) {
   const meta = p.documents.find((d) => d.kind === kind)
   const [doc, setDoc] = useState(null)
   const [text, setText] = useState('')
-  const [mode, setMode] = useState('preview')
+  const [mode, setMode] = useState(drafts[kind] ? 'edit' : 'preview')
   const [viewing, setViewing] = useState(null)
   const [error, setError] = useState('')
 
+  const clearDraft = () => setDrafts((x) => { const { [kind]: _gone, ...rest } = x; return rest })
   const fetchDoc = useCallback(async () => {
     try {
       const d = await api(`/projects/${p.id}/documents/${kind}`)
       setDoc(d)
-      setText(d.content)
       setViewing(null)
+      // bring back an unsaved edit, but only if it was made on this same version
+      const keep = drafts[kind] && drafts[kind].version === d.version ? drafts[kind].text : null
+      if (!keep) clearDraft()
+      setText(keep ?? d.content)
     } catch (e) {
       setError(e.message)
     }
-  }, [p.id, kind])
+  }, [p.id, kind]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { fetchDoc() }, [fetchDoc, meta?.version])
 
   if (!doc) return <p className="muted">{error || 'Loading…'}</p>
@@ -513,6 +526,7 @@ function DocViewer({ p, kind, act, running, generate, needsDb }) {
       const d = await api(`/projects/${p.id}/documents/${kind}`, { method: 'PUT', body: { content: text } })
       setDoc(d)
       setText(d.content)
+      clearDraft()
       await act('', {}, 'PATCH').catch(() => {})
     } catch (e) {
       setError(e.message)
@@ -526,9 +540,17 @@ function DocViewer({ p, kind, act, running, generate, needsDb }) {
   const restore = async () => {
     if (!window.confirm(`Make version ${viewing.version} the current ${doc.filename}? The current text stays in the history.`)) return
     const d = await api(`/projects/${p.id}/documents/${kind}/restore`, { method: 'POST', body: { version: viewing.version } })
-    setDoc(d); setText(d.content); setViewing(null); await act('', {}, 'PATCH').catch(() => {})
+    setDoc(d); setText(d.content); clearDraft(); setViewing(null); await act('', {}, 'PATCH').catch(() => {})
   }
   const shown = viewing ? viewing.content : text
+  const edit = (v) => {
+    setText(v)
+    setDrafts((x) => (v === doc.content ? (({ [kind]: _g, ...r }) => r)(x) : { ...x, [kind]: { text: v, version: doc.version } }))
+  }
+  const regenerate = () => {
+    if (dirty && !window.confirm('You have unsaved changes in this file. Regenerating replaces them and they cannot be recovered. Continue?')) return
+    generate({ kinds: [kind] })
+  }
 
   return (
     <div className="stack">
@@ -549,14 +571,15 @@ function DocViewer({ p, kind, act, running, generate, needsDb }) {
         </div>
         <div className="row">
           {viewing && <button className="btn" onClick={restore}>Restore v{viewing.version}</button>}
+          {!viewing && dirty && <span className="chip warn">Unsaved changes</span>}
           {!viewing && <button className="btn primary" onClick={save} disabled={!dirty}>Save my changes</button>}
-          <button className="btn" onClick={() => generate({ kinds: [kind] })} disabled={running || needsDb}>Regenerate</button>
+          <button className="btn" onClick={regenerate} disabled={running || needsDb}>Regenerate</button>
         </div>
       </div>
       {error && <div className="banner bad" role="alert">{error}</div>}
       {doc.outdated && <div className="banner warn small">This document may be out of date.</div>}
       {mode === 'edit' && !viewing ? (
-        <textarea className="big mono" rows={26} value={text} onChange={(e) => setText(e.target.value)} aria-label={`Edit ${doc.filename}`} />
+        <textarea className="big mono" rows={26} value={text} onChange={(e) => edit(e.target.value)} aria-label={`Edit ${doc.filename}`} />
       ) : (
         <div className="doc-view"><Markdown>{shown}</Markdown></div>
       )}
