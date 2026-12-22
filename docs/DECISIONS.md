@@ -44,7 +44,7 @@ Written on 22 Dec 2026 while building the first version. Read this first when yo
 
 ## Testing done
 
-Automated (`cd backend && .venv\Scripts\python -m pytest`): 15 tests, a fake AI, a throw-away database, about 5 seconds.
+Automated (`cd backend && .venv\Scripts\python -m pytest`): 20 tests, a fake AI, a throw-away database, about 5 seconds.
 - Accounts: setup link works once, wrong password rejected, forgot-password gives the same answer for unknown emails, deactivation blocks sign-in and live sessions, normal users cannot reach admin routes, the admin cannot read anyone's projects.
 - Pipeline: research, chat, understanding, feature framing (payments excluded when the user said no, ungrounded ideas dropped, stable R-codes, source tags), documents, hand edits with versions, the "hand-edited, overwrite?" guard, restore, the dependency map (features change = all five stale; stack change = TECHNICAL and AI only), deploy script missing-field check, zip export.
 - Sharing: the copy is independent both ways and carries the "Copied from" label.
@@ -55,3 +55,22 @@ Real AI (llama3.2:3b), through the API and in the browser: the whole flow from f
 Browser: set-password page (mismatch error, success), sign-in, empty-history welcome, new project, research, chat, understanding, feature cards (edit on blur, remove), database proposal, document writing with live progress, admin page (create account).
 
 Not tested: real SMTP delivery (the dev outbox file is used), PostgreSQL, Linux/systemd/nginx deployment, many users at once.
+
+## QA review by Codex (docs/review_from_chatGPT.md), and what was done with it
+
+Reviewed on 22 Dec 2026, with the project owner away. Rule used: fix what is real and cheap, skip what would make the app bigger.
+
+**Accepted and fixed** (one commit each)
+- Placeholder rows such as "Feature name" no longer become features; uncertain origin now defaults to AI (User needs 75% of the words to be the user's own); alerts, reminders and notifications count as one exclusion; the prompts tell the model not to re-ask known facts or call an exclusion a pain point.
+- Requirement codes are never reused in a project (`projects.code_counter`, migration 0003, copied on share).
+- The deploy script goes out of date when the database or stack changes: Copy and Download are disabled with a warning, and the zip leaves it out. The SQLite path field is marked required when SQLite is chosen, and there is one error banner.
+- Unsaved document edits are kept when switching files, with an "Unsaved" marker, a browser leave-warning and a confirm before Regenerate.
+- At 390 px no page overflows; dialogs keep Tab inside; solid primary buttons use the darker orange (4.9:1 contrast).
+
+**Declined for now** (adds size without matching the risk for an internal tool)
+- Coverage review strip, bulk reject, evidence links per feature, blocking generation until coverage is checked.
+- Mobile drawer and stage menu, history search, "Resume" welcome page, compact feature rows with Undo, diff before restore, admin account cards. These are polish; revisit if people ask.
+- ZIP download error message and the "Recommended database" wording: small, queued with the next UI pass.
+- Limiting the first questions to two is only a prompt instruction; the 3B model may still ask three. A hard cap is better done when the larger model arrives.
+
+**Not re-verified in a browser:** the unsaved-draft behaviour (build and logic checked only), a real-model run of the new prompt wording.
