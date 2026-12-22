@@ -1,0 +1,27 @@
+# secrets and local data
+.env
+*.env
+.tmp/
+data/
+*.db
+*.db-wal
+*.db-shm
+backups/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# node
+node_modules/
+frontend/dist/
+
+# editor / tooling
+.claude/
+.vscode/
+.idea/
+
+# local
+.env.local
