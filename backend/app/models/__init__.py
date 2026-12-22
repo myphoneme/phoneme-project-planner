@@ -66,6 +66,7 @@ class Project(Base):
     db_choice: Mapped[str] = mapped_column(String(20), default="")  # user's decision
     stack_notes: Mapped[str] = mapped_column(Text, default="")  # user overrides of the default stack
     deploy_config: Mapped[str] = mapped_column(Text, default="{}")  # JSON
+    code_counter: Mapped[int] = mapped_column(Integer, default=0)  # highest requirement number ever given out; never goes down
     research_competitors: Mapped[bool] = mapped_column(Boolean, default=False)  # look at competitors? off for internal tools
     copied_from: Mapped[str] = mapped_column(String(255), default="")
     copied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

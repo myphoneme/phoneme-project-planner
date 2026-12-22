@@ -3,10 +3,10 @@ import json
 import logging
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import Feature, Message, Project
+from ..models import Document, Feature, Message, Project
 from ..prompts import system as P
 from . import llm
 from .jobs import JobCtx
@@ -187,9 +187,13 @@ async def write_understanding(db: Session, pid: int, ctx: JobCtx) -> None:
 
 # ------------------------------------------------------------------ features
 
-def _next_code(existing: list[Feature]) -> str:
+def next_code(p: Project, existing: list[Feature]) -> str:
+    """The next requirement code. A code is never given out twice in a project, even after its feature is deleted,
+    because older document versions still refer to it."""
     nums = [int(f.code[1:]) for f in existing if re.fullmatch(r"R\d+", f.code or "")]
-    return f"R{(max(nums) if nums else 0) + 1:02d}"
+    n = max(p.code_counter or 0, max(nums, default=0)) + 1
+    p.code_counter = n
+    return f"R{n:02d}"
 
 
 def tag_source(name: str, description: str, user_words: set[str]) -> tuple[str, str]:
@@ -332,13 +336,15 @@ async def frame_features(db: Session, pid: int, ctx: JobCtx) -> None:
     for f in list(p.features):
         db.delete(f)
     db.flush()
+    if not db.scalar(select(func.count()).select_from(Document).where(Document.project_id == pid)):
+        p.code_counter = 0  # no documents refer to the old codes yet, so a fresh list may start again at R01
     user_words = keywords(user_text(p))
     created: list[Feature] = []
     for module, name, desc in found:
         src, ref = tag_source(name, desc, user_words)
         f = Feature(
             project_id=pid, module=module, name=name, description=desc, source=src, source_ref=ref,
-            position=len(created), code=_next_code(created),
+            position=len(created), code=next_code(p, created),
         )
         created.append(f)
         db.add(f)

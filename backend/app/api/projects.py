@@ -46,6 +46,7 @@ def stage_index(stage: str) -> int:
 
 
 def detail(db: Session, p: Project) -> dict:
+    db.refresh(p)  # always describe the saved state, never a list loaded before the change
     docs = list(db.scalars(select(Document).where(Document.project_id == p.id)))
     try:
         deploy = json.loads(p.deploy_config or "{}")
@@ -179,7 +180,7 @@ async def share_project(data: ShareIn, p: Project = Depends(owned_project), me: 
     copy = Project(
         owner_id=target.id, title=p.title, stage=p.stage, idea=p.idea, research=p.research, memory=p.memory,
         summary=p.summary, db_proposal=p.db_proposal, db_reason=p.db_reason, db_choice=p.db_choice,
-        stack_notes=p.stack_notes, deploy_config=p.deploy_config, research_competitors=p.research_competitors,
+        stack_notes=p.stack_notes, deploy_config=p.deploy_config, research_competitors=p.research_competitors, code_counter=p.code_counter,
         copied_from=me.name or me.email, copied_at=datetime.now(timezone.utc),
     )
     db.add(copy)
@@ -340,7 +341,7 @@ async def add_feature(data: FeatureIn, p: Project = Depends(owned_project), db: 
     f = Feature(
         project_id=p.id, module=data.module.strip() or "General", name=data.name.strip(), description=data.description.strip(),
         source=data.source, source_ref="Added by the user" if data.source == "user" else "AI suggestion",
-        position=len(p.features), code=planner._next_code(list(p.features)),
+        position=len(p.features), code=planner.next_code(p, list(p.features)),
     )
     db.add(f)
     db.commit()

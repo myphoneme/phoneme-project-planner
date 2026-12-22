@@ -199,3 +199,36 @@ def test_03_competitor_research_switch(client):
     d = wait_idle(client, ann, p["id"])
     assert "Similar products and competitors" in d["research"]
     assert "did not look at competitors" not in d["messages"][-1]["content"]
+
+
+def test_04_requirement_codes_are_never_reused(client):
+    ann = login(client, "ann@example.com", "NewPassword77!")
+    p = client.post("/api/projects", json={"title": "Codes"}, headers=ann).json()
+    pid = p["id"]
+    base = f"/api/projects/{pid}"
+    client.post(f"{base}/idea", json={"idea": "A librarian records loans and marks returns in a small library."}, headers=ann)
+    client.post(f"{base}/research", headers=ann)
+    wait_idle(client, ann, pid)
+    client.post(f"{base}/messages", json={"content": "The librarian records loans."}, headers=ann)
+    wait_idle(client, ann, pid)
+    client.post(f"{base}/align/start", headers=ann)
+    d = wait_idle(client, ann, pid)
+    client.post(f"{base}/align/confirm", json={"summary": d["summary"]}, headers=ann)
+    client.post(f"{base}/features/frame", json={"replace": True}, headers=ann)
+    d = wait_idle(client, ann, pid)
+    codes = [f["code"] for f in d["features"]]
+    assert codes[0] == "R01"
+    top = d["features"][-1]
+    client.delete(f"{base}/features/{top['id']}", headers=ann)  # remove the highest code
+    d = client.post(f"{base}/features", json={"module": "Loans", "name": "Register returns"}, headers=ann).json()
+    new = d["features"][-1]["code"]
+    assert new != top["code"] and new not in codes, "a retired code must never identify different work"
+    # a copy keeps the high-water mark
+    client.post("/api/admin/users", json={"email": "codes@example.com", "name": "Codes"}, headers=login(client, "admin@example.com"))
+    client.post(f"{base}/share", json={"email": "codes@example.com"}, headers=ann)
+    from .conftest import token_from_outbox
+    client.post("/api/auth/set-password", json={"token": token_from_outbox("codes@example.com"), "password": PW})
+    other = login(client, "codes@example.com")
+    cid = client.get("/api/projects", headers=other).json()[0]["id"]
+    d = client.post(f"/api/projects/{cid}/features", json={"module": "Loans", "name": "Another"}, headers=other).json()
+    assert d["features"][-1]["code"] not in codes + [new, top["code"]]
