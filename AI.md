@@ -47,7 +47,7 @@ If port 8000 or 5173 is taken, run on another port and set `VITE_API_PROXY=http:
 - Never print, log, commit or copy the AI key, SMTP password or `SECRET_KEY`. They live only in `backend/.env`, which is git-ignored.
 - `.tmp/` holds a PDF that contains a live AI key. Never zip, upload, commit or quote it.
 - Never send project content, user emails or any private data to a service other than the Phoneme AI gateway and the configured SMTP server.
-- Do not commit or push unless the owner asks.
+- **Git:** work directly on `main`, with no branches or pull requests. Commit after every working feature or bug fix, once `pytest` and `npm run build` pass. Check `git status` first so no secret (`backend/.env`, `.tmp/`, database files) is staged. Do not push unless the owner asks. To go back to the last working state, use `git log` and `git revert` or `git reset --hard <commit>` (only after confirming with the owner).
 
 **The small AI model is the main constraint**
 - The model is small (4,096 tokens, one request at a time). Keep each AI call small and single-purpose. Build structure (tables, IDs, templates) in code, not in the prompt.
