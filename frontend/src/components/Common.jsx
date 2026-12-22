@@ -14,8 +14,19 @@ export function Modal({ title, onClose, children, footer }) {
   const ref = useRef(null)
   useEffect(() => {
     const prev = document.activeElement
-    ref.current?.focus()
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const firstField = ref.current?.querySelector('input, textarea, select')
+    ;(firstField || ref.current)?.focus()
+    const onKey = (e) => {
+      if (e.key === 'Escape') return onClose()
+      if (e.key !== 'Tab' || !ref.current) return
+      // keep Tab and Shift+Tab inside the dialog
+      const items = [...ref.current.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled && el.offsetParent !== null)
+      if (!items.length) return e.preventDefault()
+      const first = items[0], last = items[items.length - 1]
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      else if (!ref.current.contains(document.activeElement)) { e.preventDefault(); first.focus() }
+    }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
