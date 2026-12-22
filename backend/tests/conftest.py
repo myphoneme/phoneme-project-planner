@@ -24,7 +24,7 @@ async def fake_chat(messages, **_kwargs):
         return "Appointments\nReminders\nCore features"
     if "List the features of ONE module" in system:
         if "MODULE: Appointments" in user:
-            return "Book appointment | The receptionist books an appointment.\nReschedule appointment | The receptionist moves an appointment.\nPayment Gateway | Take online payments."
+            return "Book appointment | The receptionist books an appointment.\nReschedule appointment | The receptionist moves an appointment.\nPayment Gateway | Take online payments.\nFeature name | One-sentence description"
         return "SMS reminder | A patient gets an SMS reminder one day before.\nSocial media sharing | Share on social media."
     if "clearly NEW" in system:
         return "NONE"

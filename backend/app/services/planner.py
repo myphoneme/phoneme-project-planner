@@ -195,7 +195,7 @@ def _next_code(existing: list[Feature]) -> str:
 def tag_source(name: str, description: str, user_words: set[str]) -> tuple[str, str]:
     """User idea if the user's own words cover the feature, otherwise an AI suggestion."""
     words = keywords(name) or keywords(description)
-    if words and len(words & user_words) / len(words) >= 0.5:
+    if words and len(words & user_words) / len(words) >= 0.75:  # mostly the user's own words; otherwise treat as an AI suggestion
         return "user", "User idea or discussion"
     return "ai", "AI suggestion from research or discussion"
 
@@ -207,6 +207,10 @@ def _similar(a: str, b: str) -> bool:
     return len(ka & kb) / len(ka | kb) >= 0.6
 
 
+_PLACEHOLDER = {"feature name", "feature", "name", "module", "module name", "description", "one-sentence description",
+                "one sentence description", "what it does", "tbd", "n/a"}
+
+
 def _rows_to_features(rows: list[list[str]]) -> list[tuple[str, str, str]]:
     out = []
     for cells in rows:
@@ -215,8 +219,8 @@ def _rows_to_features(rows: list[list[str]]) -> list[tuple[str, str, str]]:
         else:
             module, name, desc = "General", cells[0], cells[1]
         name = name.strip(" .:-")
-        if not name or len(name) > 120:
-            continue
+        if not name or len(name) > 120 or name.lower() in _PLACEHOLDER or desc.strip(" .:-").lower() in _PLACEHOLDER:
+            continue  # the small model sometimes echoes the format instructions back as a row
         out.append((module.strip(" .:-")[:100] or "General", name[:120], desc.strip()[:400]))
     return out
 
@@ -231,13 +235,21 @@ MAX_FEATURES = 20
 PER_MODULE = 4
 
 
+_SAME = {"alert": "notification", "reminder": "notification", "notify": "notification", "notif": "notification"}
+
+
+def _canon(words: set[str]) -> set[str]:
+    """Alerts, reminders and notifications mean the same thing when the user says 'no notifications'."""
+    return {_SAME.get(w, w) for w in words}
+
+
 def excluded_sets(text: str) -> list[set[str]]:
     """Things the user said they do NOT want, as keyword sets (for example 'no online payments')."""
-    return [k for k in (keywords(m.group(1)) for m in _NEG.finditer(text or "")) if k]
+    return [k for k in (_canon(keywords(m.group(1))) for m in _NEG.finditer(text or "")) if k]
 
 
 def is_excluded(name: str, desc: str, excluded: list[set[str]]) -> bool:
-    kw = keywords(f"{name} {desc}")
+    kw = _canon(keywords(f"{name} {desc}"))
     return any(ex and len(ex & kw) / len(ex) >= 0.5 for ex in excluded)
 
 

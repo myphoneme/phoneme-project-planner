@@ -59,7 +59,7 @@ DISCUSS = BASE + (
 FIRST_QUESTIONS = (
     "Using the idea and research, ask the 3 most important questions you need answered to understand the product fully "
     "(who uses it, what they must be able to do, what is in the first release, constraints). "
-    "Numbered list, one short question per line, nothing else."
+    "Never ask about anything the idea already states. Numbered list, one short question per line, nothing else."
 )
 
 MEMORY = BASE + (
@@ -71,7 +71,7 @@ ALIGN = BASE + (
     " Write the shared understanding of this product using ONLY the idea and the colleague's statements given. Do not invent anything new. "
     "State facts about the product, never questions. Do not repeat the consultant's questions. "
     "NEVER postpone, delay, drop or exclude a feature, and never set a priority, unless the colleague explicitly said so in their own words. "
-    "Everything the colleague asked for stays in scope. "
+    "Everything the colleague asked for stays in scope. Something the colleague excluded is never a problem or a pain point: mention it only under Decisions made. "
     "Use exactly these headings: ## Problem, ## Users, ## Goal, ## Scope (modules and key features), ## Decisions made, ## Open points. "
     "Under each heading use short bullets. Problem = what is wrong today that the product fixes. Decisions made = only things the colleague "
     "clearly agreed or stated (such as timelines, exclusions, rules). Open points = what is still undecided, or 'None'. "

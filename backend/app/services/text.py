@@ -63,7 +63,7 @@ def parse_pipe_lines(text: str) -> list[list[str]]:
         cells = [c for c in cells if c is not None]
         if len(cells) < 2 or all(set(c) <= set("-: ") for c in cells):
             continue
-        if cells[0].lower() in {"module", "feature", "scenario", "name"}:
+        if cells[0].lower() in {"module", "feature", "scenario", "name", "feature name", "module name"}:
             continue
         rows.append(cells)
     return rows

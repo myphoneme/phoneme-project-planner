@@ -97,6 +97,7 @@ def test_02_planning_flow_documents_versions_sharing(client):
     assert "Book appointment" in names and "SMS reminder" in names
     assert "Payment Gateway" not in names, "the user excluded online payments"
     assert "Social media sharing" not in names, "not grounded in anything the user or research said"
+    assert "Feature name" not in names, "a placeholder row echoed by the model must never become a feature"
     assert all(f["module"] != "Core features" for f in d["features"])
     codes = [f["code"] for f in d["features"]]
     assert codes == sorted(codes) and len(set(codes)) == len(codes)

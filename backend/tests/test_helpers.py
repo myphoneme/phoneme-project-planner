@@ -55,3 +55,28 @@ def test_deploy_script_is_valid_bash_and_safe():
     if bash:
         r = subprocess.run([bash, "-n"], input=script.encode(), capture_output=True)
         assert r.returncode == 0, r.stderr.decode()
+
+
+def test_placeholder_rows_are_dropped():
+    from app.services.planner import _rows_to_features
+
+    rows = [["Feature name", "One-sentence description"], ["Record a loan", "The librarian records a loan."], ["Module", "Feature name", "x"]]
+    assert _rows_to_features(rows) == [("General", "Record a loan", "The librarian records a loan.")]
+
+
+def test_alerts_reminders_notifications_are_the_same_exclusion():
+    from app.services.planner import excluded_sets, is_excluded
+
+    ex = excluded_sets("No payments. No email. No notifications.")
+    assert is_excluded("Overdue Alerts", "Sends alerts to the librarian.", ex)
+    assert is_excluded("Return reminders", "", ex)
+    assert not is_excluded("Overdue loans list", "Shows loans past 14 days on screen.", ex)
+
+
+def test_uncertain_attribution_defaults_to_ai():
+    from app.services.planner import tag_source
+    from app.services.text import keywords
+
+    said = keywords("record a loan with title, borrower and date; mark returns; view overdue loans")
+    assert tag_source("Record loan", "", said)[0] == "user"
+    assert tag_source("Overdue Alerts", "", said)[0] == "ai"  # only half the words were the user's
