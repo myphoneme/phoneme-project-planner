@@ -48,6 +48,10 @@ export default function Project() {
   const running = p?.job.status === 'running'
   const hasDrafts = Object.keys(drafts).length > 0
   useEffect(() => {
+    window.plannerUnsaved = hasDrafts // read by Sign out in the sidebar
+    return () => { window.plannerUnsaved = false }
+  }, [hasDrafts])
+  useEffect(() => {
     if (!hasDrafts) return
     const warn = (e) => { e.preventDefault(); e.returnValue = '' }
     window.addEventListener('beforeunload', warn)
