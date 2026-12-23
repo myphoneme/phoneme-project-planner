@@ -115,6 +115,8 @@ export default function Project() {
           <input className="title-input" defaultValue={p.title} key={p.title} aria-label="Project title" onBlur={(e) => rename(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
           {p.copied_from && <div className="muted small">Copied from {p.copied_from} on {when(p.copied_at)}. Changes here never affect the original.</div>}
         </div>
+        <button className="btn" onClick={() => setSharing(true)} disabled={running}>Share a copy</button>
+        <button className="btn danger" onClick={remove} disabled={running}>Delete</button>
       </header>
 
       <nav className="stepper" aria-label="Stages">
@@ -123,10 +125,6 @@ export default function Project() {
             <span className="step-no">{i < reached ? '✓' : i + 1}</span><span className="step-label">{s.label}</span>
           </button>
         ))}
-        <span className="step-actions">
-          <button className="btn small" onClick={() => setSharing(true)} disabled={running}>Share a copy</button>
-          <button className="btn small danger" onClick={remove} disabled={running}>Delete</button>
-        </span>
       </nav>
 
       {running && (
