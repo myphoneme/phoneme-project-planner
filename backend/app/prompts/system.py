@@ -97,6 +97,13 @@ FRAME_EXTRA = BASE + (
     "Otherwise output ONLY lines in this exact format: Module | Feature name | One-sentence description"
 )
 
+SUGGEST_REPLY = BASE + (
+    " Write the reply that your colleague could send to the consultant's last message, in the first person, as the colleague. "
+    "2 to 4 short sentences. Answer each question the consultant asked, one answer per question. "
+    "Use ONLY facts stated in the colleague's idea or earlier messages. If a fact is not stated, write 'Not decided yet.' for that question. "
+    "Do not ask questions, do not add new ideas, no headings, no quotation marks, no introduction."
+)
+
 REQUIREMENT = BASE + (
     " Write one product requirement. Reply with exactly these four lines and nothing else:\n"
     "Actor: who performs it\nTrigger: what starts it\nExpected result: what must happen\nBusiness rules: the rules that apply, or 'None stated'"

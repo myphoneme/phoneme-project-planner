@@ -24,7 +24,7 @@ def _project(db: Session, pid: int) -> Project:
 
 def user_text(p: Project) -> str:
     """Everything the user themself wrote: used to tell user ideas from AI suggestions."""
-    return "\n".join([p.idea] + [m.content for m in p.messages if m.role == "user"])
+    return "\n".join([p.idea] + [m.content for m in p.messages if m.role == "user" and not m.ai_suggested])
 
 
 def research_digest(p: Project, per_section: int) -> str:
@@ -138,6 +138,33 @@ async def reply(db: Session, pid: int, ctx: JobCtx) -> None:
     db.add(Message(project_id=pid, role="assistant", author_name="Planner AI", content=answer or "I could not form an answer. Please rephrase."))
     db.commit()
     await compact_memory(db, pid, ctx)
+
+
+_LEAD = re.compile(r"^(here(?:'s| is)[^:\n]*:|sure[,!.:]?|reply:|colleague:|me:)\s*", re.I)
+
+
+def clean_suggestion(text: str) -> str:
+    t = " ".join((text or "").replace("\r", "").split())
+    t = _LEAD.sub("", t).strip().strip('"\u201c\u201d').strip()
+    return t[:700]
+
+
+async def suggest_reply(pid: int, message_id: int) -> str:
+    """A draft answer to the consultant's last message, built only from what the user already said."""
+    from ..db import SessionLocal
+
+    with SessionLocal() as db:
+        p = _project(db, pid)
+        last = next((m for m in reversed(p.messages) if m.role == "assistant"), None)
+        if not last or last.id != message_id:
+            return ""
+        earlier = "\n".join(f"- {clip(m.content, lim(400))}" for m in p.messages if m.role == "user" and m.id < last.id)
+        prompt = (
+            f"COLLEAGUE'S IDEA:\n{clip(p.idea, lim(900))}\n\n"
+            f"WHAT THE COLLEAGUE SAID EARLIER:\n{clip(earlier, lim(900)) or '(nothing yet)'}\n\n"
+            f"CONSULTANT'S LAST MESSAGE:\n{clip(last.content, lim(900))}\n\nWrite the colleague's reply now."
+        )
+    return clean_suggestion(await llm.ask(P.SUGGEST_REPLY, prompt, max_tokens=170, temperature=0.3))
 
 
 async def compact_memory(db: Session, pid: int, ctx: JobCtx) -> None:

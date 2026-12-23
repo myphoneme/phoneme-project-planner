@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
 from ..models import Project
+from . import suggestions
 from .llm import LLMError
 
 log = logging.getLogger("planner.jobs")
@@ -34,6 +35,7 @@ JobFn = Callable[..., Awaitable[None]]
 def start_job(db: Session, project: Project, label: str, fn: JobFn, *args) -> None:
     if project.job_status == "running":
         raise HTTPException(409, "The AI is already working on this project. Please wait until it finishes.")
+    suggestions.cancel(project.id)  # real work first
     project.job_status = "running"
     project.job_label = label
     project.job_error = ""

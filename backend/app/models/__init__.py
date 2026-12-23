@@ -94,6 +94,7 @@ class Message(Base):
     author_name: Mapped[str] = mapped_column(String(120), default="")
     content: Mapped[str] = mapped_column(Text)
     in_context: Mapped[bool] = mapped_column(Boolean, default=True)  # False once folded into Project.memory
+    ai_suggested: Mapped[bool] = mapped_column(Boolean, default=False)  # sent exactly as the AI suggested it, so the words are not the user's own
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     project: Mapped[Project] = relationship(back_populates="messages")

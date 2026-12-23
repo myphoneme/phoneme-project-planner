@@ -1,4 +1,5 @@
 """Projects: history, planning stages, features, documents, deploy script and sharing."""
+import asyncio
 import io
 import json
 import re
@@ -16,7 +17,7 @@ from ..models import (
     DEPLOY_KIND, DOC_KINDS, FILENAMES, STAGES, Document, DocumentVersion, Feature, Message, Project, User,
 )
 from ..services import docs as docsvc
-from ..services import llm, planner
+from ..services import llm, planner, suggestions
 from ..services.deploy_script import DEPLOY_FIELDS, invalid_fields, missing_fields, render_deploy_script
 from ..services.jobs import start_job
 from .deps import current_user, owned_project
@@ -234,6 +235,7 @@ async def run_research(p: Project = Depends(owned_project), db: Session = Depend
 
 class MessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
+    suggested: bool = False  # the text is the AI's suggested reply, sent without any change
 
 
 @router.post("/projects/{project_id}/messages")
@@ -241,10 +243,46 @@ async def post_message(data: MessageIn, p: Project = Depends(owned_project), use
     _idle(p)
     if stage_index(p.stage) < stage_index("discuss") or not p.research:
         raise HTTPException(400, "Run the research first, then we can discuss the idea.")
-    db.add(Message(project_id=p.id, role="user", author_name=user.name or user.email, content=data.content.strip()))
+    db.add(Message(project_id=p.id, role="user", author_name=user.name or user.email, content=data.content.strip(), ai_suggested=data.suggested))
     db.commit()
     start_job(db, p, "Thinking about your message", planner.reply)
     return detail(db, p)
+
+
+async def _write_suggestion(pid: int, message_id: int, state: dict) -> None:
+    try:
+        text = await planner.suggest_reply(pid, message_id)
+        state["text"], state["status"] = text, ("ready" if text else "failed")
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001  (a suggestion is optional: never show an error for it)
+        state["status"] = "failed"
+
+
+@router.get("/projects/{project_id}/suggestion")
+async def get_suggestion(p: Project = Depends(owned_project)):
+    return suggestions.view(p.id)
+
+
+@router.post("/projects/{project_id}/suggestion")
+async def make_suggestion(p: Project = Depends(owned_project)):
+    """Starts a suggested reply to the AI's last message (if there is one and the AI is free)."""
+    last = next((m for m in reversed(p.messages) if m.role == "assistant"), None)
+    if not last or p.job_status == "running" or p.messages[-1].role != "assistant":
+        return {"status": "none", "text": "", "message_id": None}
+    cur = suggestions.get(p.id)
+    if cur and cur["message_id"] == last.id and cur["status"] in ("working", "ready"):
+        return suggestions.view(p.id)
+    suggestions.cancel(p.id)
+    state = suggestions.put(p.id, last.id, None)
+    state["task"] = asyncio.get_running_loop().create_task(_write_suggestion(p.id, last.id, state))
+    return suggestions.view(p.id)
+
+
+@router.delete("/projects/{project_id}/suggestion")
+async def drop_suggestion(p: Project = Depends(owned_project)):
+    suggestions.cancel(p.id)
+    return {"status": "none", "text": "", "message_id": None}
 
 
 # ------------------------------------------------------------------ stage 3: shared understanding

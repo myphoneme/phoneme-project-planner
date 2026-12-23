@@ -246,3 +246,36 @@ def test_04_requirement_codes_are_never_reused(client):
     cid = client.get("/api/projects", headers=other).json()[0]["id"]
     d = client.post(f"/api/projects/{cid}/features", json={"module": "Loans", "name": "Another"}, headers=other).json()
     assert d["features"][-1]["code"] not in codes + [new, top["code"]]
+
+
+def test_05_suggested_reply(client):
+    ann = login(client, "ann@example.com", "NewPassword77!")
+    pid = client.post("/api/projects", json={"title": "Suggest"}, headers=ann).json()["id"]
+    base = f"/api/projects/{pid}"
+    assert client.get(f"{base}/suggestion", headers=ann).json()["status"] == "none"
+    client.post(f"{base}/idea", json={"idea": "A receptionist books clinic appointments and reschedules them."}, headers=ann)
+    client.post(f"{base}/research", headers=ann)
+    d = wait_idle(client, ann, pid)
+    assert d["messages"][-1]["role"] == "assistant"
+
+    # a suggestion is written for the AI's last message, tidied, and offered once
+    client.post(f"{base}/suggestion", headers=ann)
+    for _ in range(100):
+        s = client.get(f"{base}/suggestion", headers=ann).json()
+        if s["status"] != "working":
+            break
+        time.sleep(0.05)
+    assert s["status"] == "ready" and s["text"].startswith("The receptionist books") and s["message_id"] == d["messages"][-1]["id"]
+
+    # sending cancels/clears it; an unedited suggestion is not counted as the user's own words
+    client.post(f"{base}/messages", json={"content": s["text"], "suggested": True}, headers=ann)
+    assert client.get(f"{base}/suggestion", headers=ann).json()["status"] == "none"
+    wait_idle(client, ann, pid)
+    from app.db import SessionLocal
+    from app.models import Project
+    from app.services.planner import user_text
+    with SessionLocal() as db:
+        text = user_text(db.get(Project, pid))
+    assert "Not decided yet" not in text and "receptionist books clinic" in text
+    # nothing to suggest while the last message is the user's... or once the AI has answered again
+    assert client.post(f"{base}/suggestion", headers=ann).json()["status"] in ("working", "none")
