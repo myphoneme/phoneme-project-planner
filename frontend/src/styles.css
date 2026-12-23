@@ -158,9 +158,9 @@ textarea.big { min-height: 180px; line-height: 1.6; }
 .step.current .step-no { background: var(--accent-600); color: #fff; }
 
 /* ------------------------------------------------------------ welcome */
-.hero { background: radial-gradient(1200px 400px at 100% -20%, #3a2a5c 0%, transparent 60%), linear-gradient(135deg, #0e1424, #1b2745); color: #e9edf7; border-radius: 20px; padding: 44px 48px; margin-bottom: 24px; box-shadow: var(--shadow); }
-.hero h1 { font-size: 2.1rem; color: #fff; max-width: 640px; }
-.hero p { color: #b7c1da; max-width: 560px; font-size: 1.02rem; margin-bottom: 24px; }
+.hero { background: radial-gradient(1200px 400px at 100% -20%, #3a2a5c 0%, transparent 60%), linear-gradient(135deg, #0e1424, #1b2745); color: #e9edf7; border-radius: 14px; padding: 20px 28px; margin-bottom: 20px; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.hero h1 { font-size: 1.35rem; color: #fff; margin: 0 0 4px; }
+.hero p { color: #b7c1da; font-size: .95rem; margin: 0; }
 .eyebrow { display: inline-block; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: #f3a98a; font-weight: 700; margin-bottom: 12px; }
 .step-cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .step-cards li { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 4px; }
@@ -249,7 +249,7 @@ textarea.big { min-height: 180px; line-height: 1.6; }
   .sidebar { position: static; height: auto; max-height: 44vh; }
   .two-col { grid-template-columns: 1fr; }
   .page { padding: 18px; }
-  .hero { padding: 28px 24px; }
+  .hero { padding: 18px 20px; }
   .auth-screen { grid-template-columns: 1fr; }
   .auth-hero { display: none; }
 }

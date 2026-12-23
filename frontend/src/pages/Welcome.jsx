@@ -14,10 +14,11 @@ export default function Welcome() {
   return (
     <div className="page">
       <section className="hero">
-        <span className="eyebrow">Phoneme Project Planner</span>
-        <h1>Turn an idea into a plan your team can build</h1>
-        <p>Work through six guided steps. Stop at any point and pick up later from your project history.</p>
-        <button className="btn primary lg" onClick={newProject}>Start a new project</button>
+        <div>
+          <h1>Turn an idea into a plan your team can build</h1>
+          <p>Six guided steps. Stop at any point and pick up later from your project history.</p>
+        </div>
+        <button className="btn primary" onClick={newProject}>Start a new project</button>
       </section>
       <ol className="step-cards">
         {STEPS.map(([t, d], i) => (
