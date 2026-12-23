@@ -143,43 +143,77 @@ async def reply(db: Session, pid: int, ctx: JobCtx) -> None:
 _LEAD = re.compile(r"^(here(?:'s| is)[^:\n]*:|sure[,!.:]?|reply:|colleague:|me:)\s*", re.I)
 
 
-def clean_suggestion(text: str, material: set[str] | None = None) -> str:
-    """Tidies the draft and keeps only sentences that rest on the user's own words (the small model likes to invent)."""
-    t = " ".join((text or "").replace("\r", "").split())
-    t = _LEAD.sub("", t).strip().strip('"\u201c\u201d').strip()
-    sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", t) if x.strip()]
-    kept: list[str] = []
-    for sent in sentences:
-        if re.fullmatch(r"not decided yet\.?", sent, re.I):
-            kept.append(sent)
-            continue
-        kw = keywords(sent)
-        if material is not None and (not kw or len(kw & material) / len(kw) < 0.6):
-            continue  # not something the user said
-        if sent[-1] not in ".!?":
-            continue  # cut off by the length limit
-        kept.append(sent)
-    return " ".join(kept[:4])[:600]
+_FACTUAL = re.compile(
+    r"\b(who|whom|whose|how many|how large|how big|how much|which (?:team|teams|department|people|users|roles?)|"
+    r"your (?:company|team|users|organi[sz]ation|current|existing)|currently|at the moment|already (?:use|have)|existing|"
+    r"budget|deadline|timeline|pain points?|use cases?|requirements?|responsible|target audience)\b", re.I)
 
 
-async def suggest_reply(pid: int, message_id: int) -> str:
-    """A draft answer to the consultant's last message, built only from what the user already said."""
+def split_questions(text: str) -> list[str]:
+    """The questions the AI asked, in order (numbered or bulleted lines, or sentences ending with a question mark)."""
+    qs = []
+    for line in (text or "").splitlines():
+        line = re.sub(r"^\s*(?:\d+[.)]|[-*\u2022])\s*", "", line.replace("**", "")).strip()
+        qs += [x.strip() for x in re.findall(r"[^.?!]*\?", line) if len(x.strip()) > 8]
+    seen, out = set(), []
+    for q in qs:
+        if q.lower() not in seen:
+            seen.add(q.lower())
+            out.append(q)
+    return out[:3]
+
+
+def is_factual(question: str) -> bool:
+    """About the colleague's own situation (answered only from what they said) or an open design choice (the AI may propose)."""
+    return bool(_FACTUAL.search(question))
+
+
+def _one_sentence(text: str) -> str:
+    t = _LEAD.sub("", " ".join((text or "").split())).strip().strip('"\u201c\u201d')
+    parts = [x.strip() for x in re.split(r"(?<=[.!?])\s+", t) if x.strip()]
+    kept = [x for x in parts if x[-1] in ".!?"][:2]
+    return " ".join(kept)[:260]
+
+
+async def build_suggestion(questions: list[str], idea: str, said: list[str]) -> tuple[str, bool]:
+    """(draft, contains_a_proposal). Facts only from the user's words; design questions get a labelled proposal."""
+    material = keywords(idea + "\n" + "\n".join(said))
+    text_block = clip(idea + "\n" + "\n".join(said), lim(1100))
+    lines: list[str] = []
+    proposal = False
+    for q in questions:
+        if is_factual(q):
+            raw = await llm.ask(P.SUGGEST_FACT, f"TEXT:\n{text_block}\n\nQUESTION:\n{q}", max_tokens=60, temperature=0)
+            ans = _one_sentence(raw)
+            kw, qk = keywords(ans), keywords(q)
+            grounded = bool(kw) and len(kw & material) / len(kw) >= 0.6 and len(kw & qk) / len(kw) < 0.7
+            if grounded and not re.match(r"none\b", ans, re.I):
+                lines.append(ans)
+        else:
+            raw = await llm.ask(P.SUGGEST_PROPOSE, f"PRODUCT IDEA:\n{clip(idea, lim(700))}\n\nQUESTION:\n{q}", max_tokens=80, temperature=0.2)
+            ans = _one_sentence(raw)
+            if ans and not re.match(r"none\b", ans, re.I):
+                lines.append(ans)
+                proposal = True
+    if len(lines) > 1:
+        lines = [f"{i}. {x}" for i, x in enumerate(lines, 1)]
+    return "\n".join(lines)[:900], proposal
+
+
+async def suggest_reply(pid: int, message_id: int) -> tuple[str, bool]:
+    """A draft answer to the consultant's last message. Returns ('', False) when there is nothing honest to offer."""
     from ..db import SessionLocal
 
     with SessionLocal() as db:
         p = _project(db, pid)
         last = next((m for m in reversed(p.messages) if m.role == "assistant"), None)
         if not last or last.id != message_id:
-            return ""
+            return "", False
         said = [m.content for m in p.messages if m.role == "user" and m.id < last.id and not m.ai_suggested]
-        earlier = "\n".join(f"- {clip(c, lim(400))}" for c in said)
-        material = keywords(p.idea + "\n" + "\n".join(said))
-        prompt = (
-            f"COLLEAGUE'S IDEA:\n{clip(p.idea, lim(900))}\n\n"
-            f"WHAT THE COLLEAGUE SAID EARLIER:\n{clip(earlier, lim(900)) or '(nothing yet)'}\n\n"
-            f"CONSULTANT'S LAST MESSAGE:\n{clip(last.content, lim(900))}\n\nWrite the colleague's reply now."
-        )
-    return clean_suggestion(await llm.ask(P.SUGGEST_REPLY, prompt, max_tokens=130, temperature=0.1), material)
+        idea, questions = p.idea, split_questions(last.content)
+    if not questions:
+        return "", False
+    return await build_suggestion(questions, idea, said)
 
 
 async def compact_memory(db: Session, pid: int, ctx: JobCtx) -> None:

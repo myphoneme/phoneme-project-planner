@@ -82,11 +82,27 @@ def test_uncertain_attribution_defaults_to_ai():
     assert tag_source("Overdue Alerts", "", said)[0] == "ai"  # only half the words were the user's
 
 
-def test_suggestion_keeps_only_what_the_user_said():
-    from app.services.planner import clean_suggestion
-    from app.services.text import keywords
+def test_questions_are_split_and_classified():
+    from app.services.planner import is_factual, split_questions
 
-    said = keywords("An admin creates blog posts with a category, a title, content and a thumbnail image")
-    raw = ("Here is a reply: The admin creates blog posts with a title and thumbnail. "
-           "Our marketing team will track analytics and run social campaigns. Not decided yet. The editor must support markd")
-    assert clean_suggestion(raw, said) == "The admin creates blog posts with a title and thumbnail. Not decided yet."
+    qs = split_questions("Understood.\n1. Who will create the posts, and what are their pain points?\n2. How should slugs handle special characters?\n- Do you want drafts?")
+    assert qs[0].startswith("Who will create") and any("slugs" in q for q in qs) and len(qs) <= 3
+    assert is_factual("Who will create the posts?") and is_factual("What are the main use cases?")
+    assert not is_factual("How should slugs handle special characters?")
+
+
+def test_suggestion_facts_from_user_words_and_labelled_proposals(monkeypatch):
+    import asyncio
+
+    from app.services import llm, planner
+
+    async def fake_ask(system, user, **_):
+        if "using ONLY the TEXT" in system:
+            return "We have invented a marketing team." if "Who" in user else "NONE"
+        return "Here is one: We would replace special characters with hyphens. Done"
+
+    monkeypatch.setattr(llm, "ask", fake_ask)
+    idea = "An admin creates blog posts with a title and a thumbnail image."
+    # the factual answer invents a team that the user never mentioned, so it is dropped; the design question is proposed
+    text, proposal = asyncio.run(planner.build_suggestion(["Who will create the posts?", "How should slugs handle special characters?"], idea, []))
+    assert text == "We would replace special characters with hyphens." and proposal is True

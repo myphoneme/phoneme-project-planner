@@ -104,6 +104,17 @@ SUGGEST_REPLY = BASE + (
     "Do not ask questions, do not add new ideas, no headings, no quotation marks, no introduction."
 )
 
+SUGGEST_FACT = BASE + (
+    " Answer the QUESTION using ONLY the TEXT. Reply with one short sentence in the first person plural (We ...), at most 25 words, "
+    "using the TEXT's own words. If the TEXT does not answer the question, reply exactly: NONE"
+)
+
+SUGGEST_PROPOSE = BASE + (
+    " Propose ONE sensible answer to the QUESTION for the colleague's product, written as the colleague would write it: "
+    "first person plural (We ...), one or two short sentences, at most 35 words, concrete. "
+    "No alternatives, no questions, no introduction."
+)
+
 REQUIREMENT = BASE + (
     " Write one product requirement. Reply with exactly these four lines and nothing else:\n"
     "Actor: who performs it\nTrigger: what starts it\nExpected result: what must happen\nBusiness rules: the rules that apply, or 'None stated'"

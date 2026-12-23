@@ -20,8 +20,10 @@ OUTBOX = Path(_tmp) / "outbox.log"
 async def fake_chat(messages, **_kwargs):
     system = messages[0]["content"]
     user = messages[-1]["content"]
-    if "reply that your colleague could send" in system:
-        return "Here is a reply: The receptionist books the appointments. Not decided yet."
+    if "Answer the QUESTION using ONLY the TEXT" in system:
+        return "We have a receptionist who books the appointments."
+    if "Propose ONE sensible answer" in system:
+        return "Sure: We would reschedule by moving the booking to the next free slot."
     if "modules (functional areas)" in system:
         return "Appointments\nReminders\nCore features"
     if "List the features of ONE module" in system:

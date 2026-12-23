@@ -332,12 +332,12 @@ function DiscussStage({ p, act, running, setTab }) {
         <div id="sug-hint" className="sug-hint" aria-live="polite">
           {showGhost ? (
             <>
-              <span>AI draft of your reply. Check it, it only knows what you already told it.</span>
+              <span>{sug.proposal ? 'AI proposal. For open questions the AI guesses an answer, so it is your decision. Change it if it is wrong.' : 'AI draft built from what you already told it. Check it.'}</span>
               <button type="button" className="chip-btn" onClick={accept}>Use suggestion <kbd>Tab</kbd></button>
               <button type="button" className="chip-btn quiet" onClick={dismiss}>Dismiss <kbd>Esc</kbd></button>
             </>
           ) : accepted !== null && text.trim() === accepted.trim() ? (
-            <span>AI draft added. Edit it if needed, then press Enter to send.</span>
+            <span>AI draft added. Edit it if needed, then press Enter to send. Sent unchanged, it counts as an AI suggestion, not your own words.</span>
           ) : null}
         </div>
         <div className="row end">

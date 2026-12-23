@@ -16,8 +16,8 @@ def get(pid: int) -> dict | None:
 def view(pid: int) -> dict:
     s = _state.get(pid)
     if not s:
-        return {"status": "none", "text": "", "message_id": None}
-    return {"status": s["status"], "text": s["text"], "message_id": s["message_id"]}
+        return {"status": "none", "text": "", "message_id": None, "proposal": False}
+    return {"status": s["status"], "text": s["text"], "message_id": s["message_id"], "proposal": s.get("proposal", False)}
 
 
 def cancel(pid: int) -> None:
@@ -27,6 +27,6 @@ def cancel(pid: int) -> None:
 
 
 def put(pid: int, message_id: int, task: asyncio.Task | None) -> dict:
-    s = {"message_id": message_id, "status": "working", "text": "", "task": task}
+    s = {"message_id": message_id, "status": "working", "text": "", "proposal": False, "task": task}
     _state[pid] = s
     return s

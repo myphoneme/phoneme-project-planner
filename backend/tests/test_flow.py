@@ -265,7 +265,7 @@ def test_05_suggested_reply(client):
         if s["status"] != "working":
             break
         time.sleep(0.05)
-    assert s["status"] == "ready" and s["text"].startswith("The receptionist books") and s["message_id"] == d["messages"][-1]["id"]
+    assert s["status"] == "ready" and "We have a receptionist" in s["text"] and "We would reschedule" in s["text"] and s["proposal"] is True and s["message_id"] == d["messages"][-1]["id"]
 
     # sending cancels/clears it; an unedited suggestion is not counted as the user's own words
     client.post(f"{base}/messages", json={"content": s["text"], "suggested": True}, headers=ann)
@@ -276,6 +276,6 @@ def test_05_suggested_reply(client):
     from app.services.planner import user_text
     with SessionLocal() as db:
         text = user_text(db.get(Project, pid))
-    assert "Not decided yet" not in text and "receptionist books clinic" in text
+    assert "We have a receptionist" not in text and "receptionist books clinic" in text
     # nothing to suggest while the last message is the user's... or once the AI has answered again
     assert client.post(f"{base}/suggestion", headers=ann).json()["status"] in ("working", "none")

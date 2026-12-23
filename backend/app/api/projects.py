@@ -251,8 +251,8 @@ async def post_message(data: MessageIn, p: Project = Depends(owned_project), use
 
 async def _write_suggestion(pid: int, message_id: int, state: dict) -> None:
     try:
-        text = await planner.suggest_reply(pid, message_id)
-        state["text"], state["status"] = text, ("ready" if text else "failed")
+        text, proposal = await planner.suggest_reply(pid, message_id)
+        state["text"], state["proposal"], state["status"] = text, proposal, ("ready" if text else "failed")
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001  (a suggestion is optional: never show an error for it)
