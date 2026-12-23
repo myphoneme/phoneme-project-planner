@@ -7,11 +7,14 @@ Description=Phoneme Project Planner (FastAPI)
 After=network.target
 
 [Service]
-User=phoneme
-WorkingDirectory=/home/project/backend
-EnvironmentFile=/home/project/backend/.env
-ExecStart=/home/project/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
-Restart=on-failure
+User=planner
+Group=planner
+WorkingDirectory=/home/project/phoneme-project-planner/backend
+EnvironmentFile=/home/project/phoneme-project-planner/backend/.env
+ExecStart=/home/project/phoneme-project-planner/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8400
+Restart=always
+NoNewPrivileges=true
+PrivateTmp=true
 RestartSec=3
 
 [Install]

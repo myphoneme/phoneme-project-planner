@@ -12,12 +12,12 @@
 set -Eeuo pipefail
 
 # ---------------------------------------------------------------- settings
-PROJECT_DIR='/home/project'
+PROJECT_DIR='/home/project/phoneme-project-planner'
 REPO_URL='git@github.com:myphoneme/phoneme-project-planner.git'
 BRANCH='main'
 SERVICE_NAME='phoneme-planner'
-HEALTH_URL='http://127.0.0.1:8000/health'
-APP_URL=''
+HEALTH_URL='http://127.0.0.1:8400/health'
+APP_URL='https://projectplanner.phoneme.in'
 DB_FILE='/var/lib/phoneme-planner/planner.db'
 BACKUP_DIR='/var/backups/phoneme-planner'
 USE_SUDO='yes'
