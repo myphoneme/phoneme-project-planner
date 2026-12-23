@@ -74,3 +74,10 @@ Reviewed on 22 Dec 2026, with the project owner away. Rule used: fix what is rea
 - Limiting the first questions to two is only a prompt instruction; the 3B model may still ask three. A hard cap is better done when the larger model arrives.
 
 **Not re-verified in a browser:** the unsaved-draft behaviour (build and logic checked only), a real-model run of the new prompt wording.
+
+## Production server (deployed 23 Dec 2026)
+
+- URL https://projectplanner.phoneme.in (certbot certificate, auto-renewing). The server is shared with other Phoneme projects.
+- Code in `/home/project/phoneme-project-planner` (cloned over SSH), backend on `127.0.0.1:8400` (8000 is taken by another project), systemd unit `phoneme-planner` running as the system user `planner`, nginx file `/etc/nginx/conf.d/projectplanner.conf`.
+- SQLite at `/var/lib/phoneme-planner/planner.db`, backups by `deploy.sh` in `/var/backups/phoneme-planner`. `backend/.env` exists only on the server (mode 600).
+- Update: `cd /home/project/phoneme-project-planner && ./deploy.sh` as root. If a migration ever creates a new database file, run `chown -R planner:planner /var/lib/phoneme-planner`.
