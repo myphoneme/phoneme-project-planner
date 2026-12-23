@@ -80,3 +80,13 @@ def test_uncertain_attribution_defaults_to_ai():
     said = keywords("record a loan with title, borrower and date; mark returns; view overdue loans")
     assert tag_source("Record loan", "", said)[0] == "user"
     assert tag_source("Overdue Alerts", "", said)[0] == "ai"  # only half the words were the user's
+
+
+def test_suggestion_keeps_only_what_the_user_said():
+    from app.services.planner import clean_suggestion
+    from app.services.text import keywords
+
+    said = keywords("An admin creates blog posts with a category, a title, content and a thumbnail image")
+    raw = ("Here is a reply: The admin creates blog posts with a title and thumbnail. "
+           "Our marketing team will track analytics and run social campaigns. Not decided yet. The editor must support markd")
+    assert clean_suggestion(raw, said) == "The admin creates blog posts with a title and thumbnail. Not decided yet."

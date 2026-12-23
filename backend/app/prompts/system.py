@@ -99,8 +99,8 @@ FRAME_EXTRA = BASE + (
 
 SUGGEST_REPLY = BASE + (
     " Write the reply that your colleague could send to the consultant's last message, in the first person, as the colleague. "
-    "2 to 4 short sentences. Answer each question the consultant asked, one answer per question. "
-    "Use ONLY facts stated in the colleague's idea or earlier messages. If a fact is not stated, write 'Not decided yet.' for that question. "
+    "At most 3 short sentences, 60 words in total. Answer each question the consultant asked, one short answer per question. "
+    "Use ONLY words and facts from the colleague's idea or earlier messages, never invent teams, numbers or features. If the answer is not stated, write exactly 'Not decided yet.' for that question. "
     "Do not ask questions, do not add new ideas, no headings, no quotation marks, no introduction."
 )
 

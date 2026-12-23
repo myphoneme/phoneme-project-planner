@@ -81,3 +81,8 @@ Reviewed on 22 Dec 2026, with the project owner away. Rule used: fix what is rea
 - Code in `/home/project/phoneme-project-planner` (cloned over SSH), backend on `127.0.0.1:8400` (8000 is taken by another project), systemd unit `phoneme-planner` running as the system user `planner`, nginx file `/etc/nginx/conf.d/projectplanner.conf`.
 - SQLite at `/var/lib/phoneme-planner/planner.db`, backups by `deploy.sh` in `/var/backups/phoneme-planner`. `backend/.env` exists only on the server (mode 600).
 - Update: `cd /home/project/phoneme-project-planner && ./deploy.sh` as root. If a migration ever creates a new database file, run `chown -R planner:planner /var/lib/phoneme-planner`.
+
+## Suggested replies in the chat (23 Dec 2026)
+
+- After each AI message the box can show a grey AI draft of the user's reply. Tab (or the "Use suggestion" chip) puts it in the box, Esc dismisses it, typing your own text discards it. It is generated in the background and cancelled the moment any real AI work starts.
+- The draft is built only from the idea and the user's earlier words. Sentences that are not grounded in those words are dropped. The 3B model often invents facts, so with it the draft is frequently empty; expect much better results from the larger model. A draft sent without any edit is stored as `ai_suggested` and is not counted as the user's own words when features are tagged User or AI.

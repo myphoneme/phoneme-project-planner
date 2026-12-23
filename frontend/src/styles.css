@@ -317,3 +317,13 @@ textarea.big { min-height: 180px; line-height: 1.6; }
 .pw-toggle:hover { color: var(--ink); background: #f1f5f9; }
 .field-error { color: var(--bad); font-weight: 500; font-size: .82rem; }
 .field .hint { font-weight: 400; }
+
+/* ---------------------------------------------------------------- suggested reply */
+.compose-box { position: relative; flex: 1; min-width: 0; }
+.compose-box textarea { width: 100%; resize: none; overflow-y: auto; }
+.ghost { position: absolute; left: 0; right: 0; top: 0; max-height: 240px; padding: 10px 13px; color: #8a97ab; font: inherit; line-height: 1.45; white-space: pre-wrap; overflow: hidden; pointer-events: none; }
+.sug-hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; margin: -4px 0 8px; font-size: .82rem; color: var(--muted); }
+.chip-btn { font: inherit; font-size: .8rem; font-weight: 600; color: var(--accent-600); background: var(--accent-50); border: 1px solid var(--accent-100); border-radius: 999px; padding: 3px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip-btn:hover { background: var(--accent-100); }
+.chip-btn.quiet { color: var(--muted); background: transparent; border-color: var(--line-2); }
+.chip-btn kbd { font: inherit; font-size: .7rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .8; }

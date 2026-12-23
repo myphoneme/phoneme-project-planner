@@ -228,16 +228,72 @@ function DiscussStage({ p, act, running, setTab }) {
   const [text, setText] = useState('')
   const [side, setSide] = useState('research')
   const end = useRef(null)
+  const [sug, setSug] = useState({ status: 'none', text: '' }) // the AI's suggested reply for the box
+  const [accepted, setAccepted] = useState(null) // the suggestion text that was put into the box
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' })
   }, [p.messages.length, running])
 
+  // After each AI message, ask for a suggested reply and wait for it (the server stops it if real work starts)
+  const last = p.messages[p.messages.length - 1]
+  const wantSuggestion = !!p.research && !running && last?.role === 'assistant'
+  useEffect(() => {
+    if (!wantSuggestion) { setSug({ status: 'none', text: '' }); return undefined }
+    let stop = false
+    const base = `/projects/${p.id}/suggestion`
+    ;(async () => {
+      try {
+        let s = await api(base, { method: 'POST' })
+        while (!stop && s.status === 'working') {
+          await new Promise((r) => setTimeout(r, 2500))
+          if (stop) return
+          s = await api(base)
+        }
+        if (!stop && s.message_id === last.id) setSug(s)
+      } catch { /* a suggestion is optional */ }
+    })()
+    return () => { stop = true }
+  }, [wantSuggestion, last?.id, p.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const showGhost = sug.status === 'ready' && !text && !!sug.text
+  const dismiss = () => {
+    setSug({ status: 'none', text: '' })
+    api(`/projects/${p.id}/suggestion`, { method: 'DELETE' }).catch(() => {})
+  }
+  const accept = () => {
+    setText(sug.text)
+    setAccepted(sug.text)
+    setSug({ status: 'none', text: '' })
+    box.current?.focus()
+  }
+  const box = useRef(null)
+  const ghost = useRef(null)
+  // the box grows to fit your text or the draft (up to a limit), so nothing is cut off
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.style.height = 'auto'
+    const need = Math.max(el.scrollHeight, showGhost ? (ghost.current?.scrollHeight || 0) + 4 : 0)
+    el.style.height = Math.min(need, 240) + 'px'
+  }, [text, showGhost, sug.text])
+  const onKeyDown = (e) => {
+    if (e.key === 'Tab' && !e.shiftKey && showGhost) { e.preventDefault(); accept(); return }
+    if (e.key === 'Escape' && showGhost) { e.preventDefault(); dismiss(); return }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
+  }
+  const onChange = (v) => {
+    if (sug.status === 'working' || (sug.status === 'ready' && v)) dismiss() // typing your own reply wins
+    setText(v)
+  }
+
   const send = async () => {
     const t = text.trim()
     if (!t || running) return
+    const unchanged = accepted !== null && t === accepted.trim()
     setText('')
+    setAccepted(null)
     try {
-      await act('/messages', { content: t })
+      await act('/messages', { content: t, suggested: unchanged })
     } catch {
       setText(t)
     }
@@ -265,9 +321,24 @@ function DiscussStage({ p, act, running, setTab }) {
           <div ref={end} />
         </div>
         <div className="composer">
-          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Answer the questions, correct the AI, or add detail…" aria-label="Your message"
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} disabled={!p.research} />
+          <div className="compose-box">
+            <textarea ref={box} rows={2} value={text} onChange={(e) => onChange(e.target.value)} aria-label="Your message" disabled={!p.research}
+              placeholder={showGhost ? '' : sug.status === 'working' ? 'Writing a suggested reply… you can type your own instead.' : 'Answer the questions, correct the AI, or add detail…'}
+              aria-describedby="sug-hint" onKeyDown={onKeyDown} />
+            {showGhost && <div className="ghost" ref={ghost} aria-hidden="true">{sug.text}</div>}
+          </div>
           <button className="btn primary" onClick={send} disabled={running || !text.trim()}>Send</button>
+        </div>
+        <div id="sug-hint" className="sug-hint" aria-live="polite">
+          {showGhost ? (
+            <>
+              <span>AI draft of your reply. Check it, it only knows what you already told it.</span>
+              <button type="button" className="chip-btn" onClick={accept}>Use suggestion <kbd>Tab</kbd></button>
+              <button type="button" className="chip-btn quiet" onClick={dismiss}>Dismiss <kbd>Esc</kbd></button>
+            </>
+          ) : accepted !== null && text.trim() === accepted.trim() ? (
+            <span>AI draft added. Edit it if needed, then press Enter to send.</span>
+          ) : null}
         </div>
         <div className="row end">
           <button className="btn primary" onClick={align} disabled={running || !p.messages.some((m) => m.role === 'user')}>Next: write our shared understanding →</button>

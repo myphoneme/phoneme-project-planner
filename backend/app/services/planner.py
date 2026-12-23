@@ -143,10 +143,23 @@ async def reply(db: Session, pid: int, ctx: JobCtx) -> None:
 _LEAD = re.compile(r"^(here(?:'s| is)[^:\n]*:|sure[,!.:]?|reply:|colleague:|me:)\s*", re.I)
 
 
-def clean_suggestion(text: str) -> str:
+def clean_suggestion(text: str, material: set[str] | None = None) -> str:
+    """Tidies the draft and keeps only sentences that rest on the user's own words (the small model likes to invent)."""
     t = " ".join((text or "").replace("\r", "").split())
     t = _LEAD.sub("", t).strip().strip('"\u201c\u201d').strip()
-    return t[:700]
+    sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", t) if x.strip()]
+    kept: list[str] = []
+    for sent in sentences:
+        if re.fullmatch(r"not decided yet\.?", sent, re.I):
+            kept.append(sent)
+            continue
+        kw = keywords(sent)
+        if material is not None and (not kw or len(kw & material) / len(kw) < 0.6):
+            continue  # not something the user said
+        if sent[-1] not in ".!?":
+            continue  # cut off by the length limit
+        kept.append(sent)
+    return " ".join(kept[:4])[:600]
 
 
 async def suggest_reply(pid: int, message_id: int) -> str:
@@ -158,13 +171,15 @@ async def suggest_reply(pid: int, message_id: int) -> str:
         last = next((m for m in reversed(p.messages) if m.role == "assistant"), None)
         if not last or last.id != message_id:
             return ""
-        earlier = "\n".join(f"- {clip(m.content, lim(400))}" for m in p.messages if m.role == "user" and m.id < last.id)
+        said = [m.content for m in p.messages if m.role == "user" and m.id < last.id and not m.ai_suggested]
+        earlier = "\n".join(f"- {clip(c, lim(400))}" for c in said)
+        material = keywords(p.idea + "\n" + "\n".join(said))
         prompt = (
             f"COLLEAGUE'S IDEA:\n{clip(p.idea, lim(900))}\n\n"
             f"WHAT THE COLLEAGUE SAID EARLIER:\n{clip(earlier, lim(900)) or '(nothing yet)'}\n\n"
             f"CONSULTANT'S LAST MESSAGE:\n{clip(last.content, lim(900))}\n\nWrite the colleague's reply now."
         )
-    return clean_suggestion(await llm.ask(P.SUGGEST_REPLY, prompt, max_tokens=170, temperature=0.3))
+    return clean_suggestion(await llm.ask(P.SUGGEST_REPLY, prompt, max_tokens=130, temperature=0.1), material)
 
 
 async def compact_memory(db: Session, pid: int, ctx: JobCtx) -> None:
