@@ -270,7 +270,7 @@ function DiscussStage({ p, act, running, setTab }) {
           <button className="btn primary" onClick={send} disabled={running || !text.trim()}>Send</button>
         </div>
         <div className="row end">
-          <button className="btn" onClick={align} disabled={running || !p.messages.some((m) => m.role === 'user')}>We are on the same page: write our shared understanding →</button>
+          <button className="btn primary" onClick={align} disabled={running || !p.messages.some((m) => m.role === 'user')}>Next: write our shared understanding →</button>
         </div>
       </section>
       <section className="card side-card">
